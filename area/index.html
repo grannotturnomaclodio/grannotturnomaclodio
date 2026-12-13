@@ -891,6 +891,7 @@ function vUtenti(){
         <label class="f" for="un-pw">Password provvisoria<span class="row" style="flex-wrap:nowrap"><input id="un-pw" type="text" value="${esc(A.uPw||(A.uPw=genPw()))}" minlength="8" required autocomplete="off" spellcheck="false"><button type="button" class="btn small" data-aa="u-gen" title="Genera un'altra password">Nuova</button></span></label>
       </div>
       <p class="sub small">Al primo accesso la persona deve scegliere una password sua.</p>
+      ${A.uErr?`<div class="ap-miss" role="alert">Accesso non creato: ${esc(A.uErr)}</div>`:""}
       <div class="row"><button class="btn primary" ${A.busy?"disabled":""}>Crea l'accesso</button></div></form>
     <div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Attivo</th><th></th></tr></thead><tbody>
     ${A.utenti.map(u=>{const me=u.id===A.me.id;return `<tr class="${u.ruolo?"":"u-wait"}"><td><input type="text" value="${esc(u.nome||"")}" data-unome="${u.id}" aria-label="Nome"></td><td>${esc(u.email||"")}</td>
@@ -912,8 +913,8 @@ async function creaUtente(f){
   const x={azione:"crea",nome:g("un-nome"),email:g("un-email").toLowerCase(),ruolo:g("un-ruolo"),password:g("un-pw")};
   if(x.password.length<8){toast("La password provvisoria deve avere almeno 8 caratteri");return}
   A.busy=true;render();const r=await gestisciUtenti(x);A.busy=false;
-  if(r.error){toast(r.error);render();return}
-  A.uNew=x;A.uPw=genPw();toast("Accesso creato");await loadUtenti();window.scrollTo({top:0});
+  if(r.error){A.uErr=r.error;toast(r.error);render();return}
+  A.uErr="";A.uNew=x;A.uPw=genPw();toast("Accesso creato");await loadUtenti();window.scrollTo({top:0});
 }
 /* ---------- Eventi dell'area ---------- */
 document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest("[data-aform]");if(!f||S.mode!=="sb")return;e.preventDefault();
@@ -941,7 +942,7 @@ document.addEventListener("click",async e=>{
     case "u-copy":try{await navigator.clipboard.writeText(msgAccesso(A.uNew));toast("Messaggio copiato")}catch(_){toast("Copia non riuscita: seleziona il testo a mano")}break;
     case "u-pw":{const u=(A.utenti||[]).find(y=>y.id===arg);if(!u)break;const pw=genPw();A.busy=true;
       const r=await gestisciUtenti({azione:"password",id:arg,password:pw});A.busy=false;
-      if(r.error){toast(r.error);break}A.uNew={reset:true,nome:u.nome,email:u.email,ruolo:u.ruolo,password:pw};toast("Nuova password provvisoria creata");await loadUtenti();window.scrollTo({top:0});break}
+      if(r.error){A.uErr=r.error;toast(r.error);render();break}A.uErr="";A.uNew={reset:true,nome:u.nome,email:u.email,ruolo:u.ruolo,password:pw};toast("Nuova password provvisoria creata");await loadUtenti();window.scrollTo({top:0});break}
     case "foto-vis":{const f=A.foto.find(x=>x.id===arg);if(!f)break;const {error}=await sb.from("foto").update({visibile:!f.visibile}).eq("id",arg);if(error)toast("Modifica non riuscita");await loadFoto();break}
     case "foto-del":armedConfirm="fd-"+arg;render();break;
     case "foto-del-ok":{const f=A.foto.find(x=>x.id===arg);armedConfirm=null;if(!f)break;

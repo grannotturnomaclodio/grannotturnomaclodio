@@ -662,7 +662,7 @@ async function sbBoot(){
   S.mode="loading";S.dl=null;
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((ev,session)=>{
-    if(ev==="PASSWORD_RECOVERY"){A.authView="newpass";A.authMsg="Scegli la nuova password.";A.me=null;render();return}
+    if(ev==="PASSWORD_RECOVERY"){A.pwView=true;A.authMsg="";setTimeout(()=>sbSession(session),0);return}
     if(ev==="SIGNED_IN"||ev==="SIGNED_OUT"||ev==="INITIAL_SESSION"||ev==="USER_UPDATED"){setTimeout(()=>sbSession(session),0)}
   });
   if(/type=(invite|signup|recovery)/.test(location.hash)&&/type=(invite|recovery)/.test(location.hash))A.authView="newpass";
@@ -721,7 +721,7 @@ async function onAuthForm(f){
 function hdrUser(){
   const el=document.getElementById("hdr-user");if(!el)return;
   if(S.mode!=="sb"||!A.me){el.innerHTML="";return}
-  el.innerHTML=`<span><b>${esc(A.me.nome||A.me.email)}</b><small>${esc(RUOLI_AREA[A.me.ruolo]||"In attesa")}</small></span><button type="button" class="btn small" data-aa="pw">Password</button><button type="button" class="btn small" data-aa="logout">Esci</button>`;
+  el.innerHTML=`<span><b>${esc(A.me.nome||A.me.email)}</b><small>${esc(RUOLI_AREA[A.me.ruolo]||"In attesa")}</small></span><button type="button" class="btn small" data-aa="logout">Esci</button>`;
 }
 
 /* ---------- Foto ---------- */
@@ -857,7 +857,7 @@ async function cambiaPw(f){
   const p1=f.querySelector("#a-pw1").value,p2=f.querySelector("#a-pw2").value;
   if(p1!==p2){A.authMsg="Le due password non coincidono.";render();return}
   A.busy=true;A.authMsg="";render();
-  const {error}=await sb.auth.updateUser({password:p1});
+  const {error}=await sb.auth.updateUser({password:p1,data:{password_provvisoria:null}});
   if(error){A.busy=false;A.authMsg=/different|same/i.test(error.message)?"Scegli una password diversa da quella provvisoria.":"Non riesco a salvare la password: "+error.message;render();return}
   await sb.from("profili").update({cambia_password:false}).eq("id",A.me.id);
   A.me.cambia_password=false;A.pwView=false;A.busy=false;toast("Password salvata");render();
@@ -877,10 +877,11 @@ function vUtenti(){
   if(A.utenti===null){once("ut",loadUtenti);return `<div class="empty">Caricamento…</div>`}
   const attesa=A.utenti.filter(u=>!u.ruolo).length;
   const nu=A.uNew;
-  const box=nu?`<div class="panel section u-done"><h3>${nu.reset?"Nuova password provvisoria":"Accesso creato"} per ${esc(nu.nome||nu.email)}</h3>
-    <p class="sub">Manda questi dati alla persona. La password provvisoria la vedi solo adesso.</p>
+  const box=nu?(nu.mail?`<div class="panel section u-done"><h3>Email inviata a ${esc(nu.nome||nu.email)}</h3><p class="sub">Ho mandato a <b>${esc(nu.email)}</b> un'email per scegliere una nuova password.</p><div class="row"><button class="btn ghost" data-aa="u-done">Fatto</button></div></div>`
+    :`<div class="panel section u-done"><h3>Accesso creato per ${esc(nu.nome||nu.email)}</h3>
+    <p class="sub">Ho mandato a <b>${esc(nu.email)}</b> l'email con le credenziali. Se non la trova (dica di guardare anche nello spam), puoi mandargli questo messaggio. La password provvisoria la vedi solo adesso.</p>
     <pre class="u-msg">${esc(msgAccesso(nu))}</pre>
-    <div class="row"><button class="btn primary" data-aa="u-copy">Copia il messaggio</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msgAccesso(nu))}" target="_blank" rel="noopener">Invia con WhatsApp</a><button class="btn ghost" data-aa="u-done">Fatto</button></div></div>`:"";
+    <div class="row"><button class="btn primary" data-aa="u-copy">Copia il messaggio</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msgAccesso(nu))}" target="_blank" rel="noopener">Invia con WhatsApp</a><button class="btn ghost" data-aa="u-done">Fatto</button></div></div>`):"";
   return `<section class="section"><div><h2>Utenti dell'area riservata</h2><p class="sub">${attesa?`<b>${attesa} in attesa</b> di un ruolo. `:""}Inserisci tu le persone qui sotto, oppure falle registrare da <b>grannotturnomaclodio.it/area</b> con "Crea il tuo accesso" e assegna il ruolo nella tabella.</p></div>
     ${box}
     <form class="panel section" data-aform="u-new"><h3>Aggiungi una persona</h3>
@@ -890,16 +891,16 @@ function vUtenti(){
         <label class="f" for="un-ruolo">Compito<select id="un-ruolo" required><option value="collaboratore">Collaboratore (rose, appello, risultati)</option><option value="fotografo">Fotografo</option><option value="giornalista">Giornalista</option><option value="admin">Amministratore</option></select></label>
         <label class="f" for="un-pw">Password provvisoria<span class="row" style="flex-wrap:nowrap"><input id="un-pw" type="text" value="${esc(A.uPw||(A.uPw=genPw()))}" minlength="8" required autocomplete="off" spellcheck="false"><button type="button" class="btn small" data-aa="u-gen" title="Genera un'altra password">Nuova</button></span></label>
       </div>
-      <p class="sub small">Al primo accesso la persona deve scegliere una password sua.</p>
+      <p class="sub small">La persona riceve subito un'email con indirizzo, email e password provvisoria. Al primo accesso deve scegliere una password sua.</p>
       ${A.uErr?`<div class="ap-miss" role="alert">Accesso non creato: ${esc(A.uErr)}</div>`:""}
       <div class="row"><button class="btn primary" ${A.busy?"disabled":""}>Crea l'accesso</button></div></form>
     <div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Attivo</th><th></th></tr></thead><tbody>
     ${A.utenti.map(u=>{const me=u.id===A.me.id;return `<tr class="${u.ruolo?"":"u-wait"}"><td><input type="text" value="${esc(u.nome||"")}" data-unome="${u.id}" aria-label="Nome"></td><td>${esc(u.email||"")}</td>
       <td><select data-uruolo="${u.id}" ${me?"disabled":""} aria-label="Ruolo"><option value="">In attesa</option>${Object.entries(RUOLI_AREA).map(([k,l])=>`<option value="${k}" ${u.ruolo===k?"selected":""}>${l}</option>`).join("")}</select></td>
       <td><input type="checkbox" data-uattivo="${u.id}" ${u.attivo?"checked":""} ${me?"disabled":""} aria-label="Attivo"></td>
-      <td>${me?"":`<button class="btn small" data-aa="u-pw|${u.id}">Password provvisoria</button>`}${u.cambia_password?`<div class="sub small">Deve cambiare la password</div>`:""}</td></tr>`}).join("")}
+      <td>${me?"":`<span class="row" style="gap:6px"><button class="btn small" data-aa="u-mail|${u.id}">Rimanda email</button>${armedConfirm==="ud-"+u.id?`<button class="btn small danger" data-aa="u-del-ok|${u.id}">Conferma: elimina</button><button class="btn small ghost" data-aa="u-del-no">No</button>`:`<button class="btn small ghost" data-aa="u-del|${u.id}">Elimina</button>`}</span>`}${u.cambia_password?`<div class="sub small">Non ha ancora scelto la sua password</div>`:""}</td></tr>`}).join("")}
     </tbody></table></div>
-    <div class="notice small"><b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto e legge gli articoli · Giornalista = scrive articoli che tu approvi e usa le foto della galleria · Amministratore = tutto. Togli "Attivo" per sospendere qualcuno senza cancellarlo.</div></section>`;
+    <div class="notice small">Togli "Attivo" per sospendere qualcuno solo per un periodo; "Elimina" cancella il suo accesso (articoli e foto restano). <b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto e legge gli articoli · Giornalista = scrive articoli che tu approvi e usa le foto della galleria · Amministratore = tutto.</div></section>`;
 }
 async function saveUtente(id,patch){
   const {error}=await sb.from("profili").update(patch).eq("id",id);
@@ -940,6 +941,12 @@ document.addEventListener("click",async e=>{
     case "u-gen":{A.uPw=genPw();const el=document.getElementById("un-pw");if(el)el.value=A.uPw;break}
     case "u-done":A.uNew=null;render();break;
     case "u-copy":try{await navigator.clipboard.writeText(msgAccesso(A.uNew));toast("Messaggio copiato")}catch(_){toast("Copia non riuscita: seleziona il testo a mano")}break;
+    case "u-mail":{const u=(A.utenti||[]).find(y=>y.id===arg);if(!u)break;A.busy=true;const r=await gestisciUtenti({azione:"email",id:arg});A.busy=false;
+      if(r.error){A.uErr=r.error;toast(r.error);render();break}A.uErr="";A.uNew={mail:true,nome:u.nome,email:u.email};toast("Email inviata");render();window.scrollTo({top:0});break}
+    case "u-del":armedConfirm="ud-"+arg;render();break;
+    case "u-del-no":armedConfirm=null;render();break;
+    case "u-del-ok":{armedConfirm=null;A.busy=true;const r=await gestisciUtenti({azione:"elimina",id:arg});A.busy=false;
+      if(r.error){A.uErr=r.error;toast(r.error);render();break}A.uErr="";toast("Utente eliminato");await loadUtenti();break}
     case "u-pw":{const u=(A.utenti||[]).find(y=>y.id===arg);if(!u)break;const pw=genPw();A.busy=true;
       const r=await gestisciUtenti({azione:"password",id:arg,password:pw});A.busy=false;
       if(r.error){A.uErr=r.error;toast(r.error);render();break}A.uErr="";A.uNew={reset:true,nome:u.nome,email:u.email,ruolo:u.ruolo,password:pw};toast("Nuova password provvisoria creata");await loadUtenti();window.scrollTo({top:0});break}

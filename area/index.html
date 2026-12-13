@@ -1105,6 +1105,7 @@ function render(){
   if(S.mode==="sb"&&!(A.me.ruolo&&A.me.attivo)){main.innerHTML=vAttesa();return}
   let banner="";
   if(S.mode==="local") banner=`<div class="notice">Modalità locale: i dati restano solo su questo dispositivo. Aprendo la pagina da claude.ai i dati vengono salvati online e condivisi con il comitato.</div>`;
+  if(S.mode==="db") banner=`<div class="notice"><b>L'app si è spostata</b> sul sito: <a href="https://grannotturnomaclodio.it/area/" target="_blank" rel="noopener">grannotturnomaclodio.it/area</a>. Tutti i dati sono stati trasferiti il 13 dicembre 2026: da adesso usa solo la nuova area riservata, le modifiche fatte qui non arrivano sul sito.</div>`;
   else if(!S.canWrite&&S.mode!=="sb") banner=`<div class="notice">Stai consultando il torneo in sola lettura. Risultati e calendario si aggiornano in tempo reale.</div>`;
   const fa=document.activeElement,fid=fa&&main.contains(fa)&&fa.id?fa.id:null,fs=fa&&fa.selectionStart!=null&&fa.type==="text"?[fa.selectionStart,fa.selectionEnd]:null;
   main.innerHTML=banner+({rose:vRose,panoramica:vPanoramica,sorteggio:vSorteggio,tabellone:vTabellone,calendario:vCalendario,appello:vAppello,giovanili:vGiovanili,squadre:vSquadre,statistiche:vStatistiche,impostazioni:vImpostazioni,foto:vFoto,articoli:vArticoli,utenti:vUtenti}[S.tab])();

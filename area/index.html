@@ -484,6 +484,10 @@ h2::before{content:"";flex:none;width:6px;height:.85em;border-radius:3px;backgro
 .ph-pick button{all:unset;cursor:pointer;border-radius:6px;overflow:hidden}.ph-pick button:focus-visible{outline:2px solid var(--accent)}
 .ph-pick img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 tr.u-wait td{background:var(--lamp-soft)}
+.u-done{border-color:var(--ok);background:var(--ok-soft)}
+.u-msg{white-space:pre-wrap;font:inherit;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;user-select:all}
+.hdr-user .btn+.btn{margin-left:-4px}
+
 nav.tabs:has(#tabs:empty){display:none}
 :root{--f-display:"Anton","Arial Narrow",Impact,sans-serif;--f-body:"Archivo","Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 </style>
@@ -642,7 +646,7 @@ function sbListen(){
 }
 async function sbSession(session){
   if(!session){A.me=null;S.mode="sb";S.canWrite=false;S.canAdmin=false;S.canStaff=false;if(sbChan){sb.removeChannel(sbChan);sbChan=null}render();return}
-  const {data,error}=await sb.from("profili").select("id,email,nome,ruolo,attivo").eq("id",session.user.id).maybeSingle();
+  const {data,error}=await sb.from("profili").select("id,email,nome,ruolo,attivo,cambia_password").eq("id",session.user.id).maybeSingle();
   A.me=data||{id:session.user.id,email:session.user.email,nome:"",ruolo:null,attivo:true};
   if(error)console.warn(error);
   const r=A.me.attivo?A.me.ruolo:null;
@@ -717,7 +721,7 @@ async function onAuthForm(f){
 function hdrUser(){
   const el=document.getElementById("hdr-user");if(!el)return;
   if(S.mode!=="sb"||!A.me){el.innerHTML="";return}
-  el.innerHTML=`<span><b>${esc(A.me.nome||A.me.email)}</b><small>${esc(RUOLI_AREA[A.me.ruolo]||"In attesa")}</small></span><button type="button" class="btn small" data-aa="logout">Esci</button>`;
+  el.innerHTML=`<span><b>${esc(A.me.nome||A.me.email)}</b><small>${esc(RUOLI_AREA[A.me.ruolo]||"In attesa")}</small></span><button type="button" class="btn small" data-aa="pw">Password</button><button type="button" class="btn small" data-aa="logout">Esci</button>`;
 }
 
 /* ---------- Foto ---------- */
@@ -836,6 +840,35 @@ async function saveArt(stato){
   A.artDraft=stato==="bozza"?Object.assign({},data):null;A.fotoPick=false;await loadArt();
 }
 
+
+/* ---------- Password: cambio obbligatorio e volontario ---------- */
+function vCambiaPw(){
+  const forced=A.me.cambia_password;
+  return `<div class="auth-box panel section"><div><div class="eyebrow">Area riservata</div><h2>${forced?"Scegli la tua password":"Cambia password"}</h2></div>
+    ${forced?`<p>Benvenuto${A.me.nome?" "+esc(A.me.nome):""}! Stai usando una password provvisoria: scegline una tua per continuare.</p>`:""}
+    ${A.authMsg?`<div class="notice">${esc(A.authMsg)}</div>`:""}
+    <form class="section" data-aform="cambiapw">
+    <label class="f" for="a-pw1">Nuova password (almeno 8 caratteri)<input id="a-pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="f" for="a-pw2">Ripeti la password<input id="a-pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button class="btn primary" ${A.busy?"disabled":""}>Salva la password</button>
+    ${forced?`<button type="button" class="btn ghost" data-aa="logout">Esci</button>`:`<button type="button" class="btn ghost" data-aa="pw-close">Annulla</button>`}</form></div>`;
+}
+async function cambiaPw(f){
+  const p1=f.querySelector("#a-pw1").value,p2=f.querySelector("#a-pw2").value;
+  if(p1!==p2){A.authMsg="Le due password non coincidono.";render();return}
+  A.busy=true;A.authMsg="";render();
+  const {error}=await sb.auth.updateUser({password:p1});
+  if(error){A.busy=false;A.authMsg=/different|same/i.test(error.message)?"Scegli una password diversa da quella provvisoria.":"Non riesco a salvare la password: "+error.message;render();return}
+  await sb.from("profili").update({cambia_password:false}).eq("id",A.me.id);
+  A.me.cambia_password=false;A.pwView=false;A.busy=false;toast("Password salvata");render();
+}
+function genPw(){const c="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789",a=new Uint32Array(10);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join("")}
+async function gestisciUtenti(body){
+  const {data,error}=await sb.functions.invoke("gestisci-utenti",{body});
+  if(error){let m="Operazione non riuscita.";try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}return {error:m}}
+  return data||{ok:true};
+}
+function msgAccesso(x){return `Ciao ${x.nome||""}, ecco il tuo accesso all'area riservata del Gran Notturno Maclodio (${RUOLI_AREA[x.ruolo]||""}).\nIndirizzo: https://grannotturnomaclodio.it/area\nEmail: ${x.email}\nPassword provvisoria: ${x.password}\nAl primo accesso ti chiede di sceglierne una tua.`}
 /* ---------- Utenti ---------- */
 async function loadUtenti(){
   const {data,error}=await sb.from("profili").select("*").order("creato");A.utenti=error?[]:(data||[]);if(error)toast("Non riesco a leggere gli utenti.");render();
@@ -843,11 +876,27 @@ async function loadUtenti(){
 function vUtenti(){
   if(A.utenti===null){once("ut",loadUtenti);return `<div class="empty">Caricamento…</div>`}
   const attesa=A.utenti.filter(u=>!u.ruolo).length;
-  return `<section class="section"><div><h2>Utenti dell'area riservata</h2><p class="sub">${attesa?`<b>${attesa} in attesa</b> di un ruolo. `:""}Chi deve entrare apre <b>grannotturnomaclodio.it/area</b> e sceglie "Crea il tuo accesso"; poi qui gli assegni il ruolo.</p></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Attivo</th></tr></thead><tbody>
+  const nu=A.uNew;
+  const box=nu?`<div class="panel section u-done"><h3>${nu.reset?"Nuova password provvisoria":"Accesso creato"} per ${esc(nu.nome||nu.email)}</h3>
+    <p class="sub">Manda questi dati alla persona. La password provvisoria la vedi solo adesso.</p>
+    <pre class="u-msg">${esc(msgAccesso(nu))}</pre>
+    <div class="row"><button class="btn primary" data-aa="u-copy">Copia il messaggio</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msgAccesso(nu))}" target="_blank" rel="noopener">Invia con WhatsApp</a><button class="btn ghost" data-aa="u-done">Fatto</button></div></div>`:"";
+  return `<section class="section"><div><h2>Utenti dell'area riservata</h2><p class="sub">${attesa?`<b>${attesa} in attesa</b> di un ruolo. `:""}Inserisci tu le persone qui sotto, oppure falle registrare da <b>grannotturnomaclodio.it/area</b> con "Crea il tuo accesso" e assegna il ruolo nella tabella.</p></div>
+    ${box}
+    <form class="panel section" data-aform="u-new"><h3>Aggiungi una persona</h3>
+      <div class="fields">
+        <label class="f" for="un-nome">Nome e cognome<input id="un-nome" type="text" required maxlength="80"></label>
+        <label class="f" for="un-email">Email<input id="un-email" type="email" required></label>
+        <label class="f" for="un-ruolo">Compito<select id="un-ruolo" required><option value="collaboratore">Collaboratore (rose, appello, risultati)</option><option value="fotografo">Fotografo</option><option value="giornalista">Giornalista</option><option value="admin">Amministratore</option></select></label>
+        <label class="f" for="un-pw">Password provvisoria<span class="row" style="flex-wrap:nowrap"><input id="un-pw" type="text" value="${esc(A.uPw||(A.uPw=genPw()))}" minlength="8" required autocomplete="off" spellcheck="false"><button type="button" class="btn small" data-aa="u-gen" title="Genera un'altra password">Nuova</button></span></label>
+      </div>
+      <p class="sub small">Al primo accesso la persona deve scegliere una password sua.</p>
+      <div class="row"><button class="btn primary" ${A.busy?"disabled":""}>Crea l'accesso</button></div></form>
+    <div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Attivo</th><th></th></tr></thead><tbody>
     ${A.utenti.map(u=>{const me=u.id===A.me.id;return `<tr class="${u.ruolo?"":"u-wait"}"><td><input type="text" value="${esc(u.nome||"")}" data-unome="${u.id}" aria-label="Nome"></td><td>${esc(u.email||"")}</td>
       <td><select data-uruolo="${u.id}" ${me?"disabled":""} aria-label="Ruolo"><option value="">In attesa</option>${Object.entries(RUOLI_AREA).map(([k,l])=>`<option value="${k}" ${u.ruolo===k?"selected":""}>${l}</option>`).join("")}</select></td>
-      <td><input type="checkbox" data-uattivo="${u.id}" ${u.attivo?"checked":""} ${me?"disabled":""} aria-label="Attivo"></td></tr>`}).join("")}
+      <td><input type="checkbox" data-uattivo="${u.id}" ${u.attivo?"checked":""} ${me?"disabled":""} aria-label="Attivo"></td>
+      <td>${me?"":`<button class="btn small" data-aa="u-pw|${u.id}">Password provvisoria</button>`}${u.cambia_password?`<div class="sub small">Deve cambiare la password</div>`:""}</td></tr>`}).join("")}
     </tbody></table></div>
     <div class="notice small"><b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto e legge gli articoli · Giornalista = scrive articoli che tu approvi e usa le foto della galleria · Amministratore = tutto. Togli "Attivo" per sospendere qualcuno senza cancellarlo.</div></section>`;
 }
@@ -857,9 +906,20 @@ async function saveUtente(id,patch){
   await loadUtenti();
 }
 
+
+async function creaUtente(f){
+  const g=id=>f.querySelector("#"+id).value.trim();
+  const x={azione:"crea",nome:g("un-nome"),email:g("un-email").toLowerCase(),ruolo:g("un-ruolo"),password:g("un-pw")};
+  if(x.password.length<8){toast("La password provvisoria deve avere almeno 8 caratteri");return}
+  A.busy=true;render();const r=await gestisciUtenti(x);A.busy=false;
+  if(r.error){toast(r.error);render();return}
+  A.uNew=x;A.uPw=genPw();toast("Accesso creato");await loadUtenti();window.scrollTo({top:0});
+}
 /* ---------- Eventi dell'area ---------- */
 document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest("[data-aform]");if(!f||S.mode!=="sb")return;e.preventDefault();
   if(f.dataset.aform==="foto-up"){if(!A.busy)uploadFoto(f);return}
+  if(f.dataset.aform==="cambiapw"){if(!A.busy)cambiaPw(f);return}
+  if(f.dataset.aform==="u-new"){if(!A.busy)creaUtente(f);return}
   if(!A.busy)onAuthForm(f)});
 document.addEventListener("change",e=>{if(S.mode!=="sb")return;const t=e.target;
   if(t.dataset.uruolo!==undefined){saveUtente(t.dataset.uruolo,{ruolo:t.value||null});return}
@@ -872,8 +932,16 @@ document.addEventListener("click",async e=>{
     case "auth-login":A.authView="login";A.authMsg="";render();break;
     case "auth-reset":A.authView="reset";A.authMsg="";render();break;
     case "auth-signup":A.authView="signup";A.authMsg="";render();break;
-    case "logout":await sb.auth.signOut();A.foto=A.art=A.utenti=null;A.artDraft=null;A.authView="login";A.authMsg="Sei uscito.";break;
+    case "logout":await sb.auth.signOut();A.foto=A.art=A.utenti=null;A.uNew=null;A.pwView=false;A.artDraft=null;A.authView="login";A.authMsg="Sei uscito.";break;
     case "reload":location.reload();break;
+    case "pw":A.pwView=true;A.authMsg="";render();window.scrollTo({top:0});break;
+    case "pw-close":A.pwView=false;A.authMsg="";render();break;
+    case "u-gen":{A.uPw=genPw();const el=document.getElementById("un-pw");if(el)el.value=A.uPw;break}
+    case "u-done":A.uNew=null;render();break;
+    case "u-copy":try{await navigator.clipboard.writeText(msgAccesso(A.uNew));toast("Messaggio copiato")}catch(_){toast("Copia non riuscita: seleziona il testo a mano")}break;
+    case "u-pw":{const u=(A.utenti||[]).find(y=>y.id===arg);if(!u)break;const pw=genPw();A.busy=true;
+      const r=await gestisciUtenti({azione:"password",id:arg,password:pw});A.busy=false;
+      if(r.error){toast(r.error);break}A.uNew={reset:true,nome:u.nome,email:u.email,ruolo:u.ruolo,password:pw};toast("Nuova password provvisoria creata");await loadUtenti();window.scrollTo({top:0});break}
     case "foto-vis":{const f=A.foto.find(x=>x.id===arg);if(!f)break;const {error}=await sb.from("foto").update({visibile:!f.visibile}).eq("id",arg);if(error)toast("Modifica non riuscita");await loadFoto();break}
     case "foto-del":armedConfirm="fd-"+arg;render();break;
     case "foto-del-ok":{const f=A.foto.find(x=>x.id===arg);armedConfirm=null;if(!f)break;
@@ -1103,6 +1171,7 @@ function render(){
   if(S.mode==="loading"){main.innerHTML=`<div class="empty">Caricamento del torneo…</div>`;return}
   if(S.mode==="sb"&&!A.me){main.innerHTML=vAuth();const f=main.querySelector("input");if(f&&!document.activeElement.closest("#main"))f.focus();return}
   if(S.mode==="sb"&&!(A.me.ruolo&&A.me.attivo)){main.innerHTML=vAttesa();return}
+  if(S.mode==="sb"&&(A.me.cambia_password||A.pwView)){main.innerHTML=vCambiaPw();return}
   let banner="";
   if(S.mode==="local") banner=`<div class="notice">Modalità locale: i dati restano solo su questo dispositivo. Aprendo la pagina da claude.ai i dati vengono salvati online e condivisi con il comitato.</div>`;
   if(S.mode==="db") banner=`<div class="notice"><b>L'app si è spostata</b> sul sito: <a href="https://grannotturnomaclodio.it/area/" target="_blank" rel="noopener">grannotturnomaclodio.it/area</a>. Tutti i dati sono stati trasferiti il 13 dicembre 2026: da adesso usa solo la nuova area riservata, le modifiche fatte qui non arrivano sul sito.</div>`;

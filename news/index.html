@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>News · Gran Notturno Maclodio</title>
+<meta name="description" content="Cronache, risultati e storie del Gran Notturno Maclodio, il torneo notturno di calcio a 6 dell'Oratorio di Maclodio (BS).">
+<link rel="icon" href="../favicon.png">
+<link rel="canonical" href="https://grannotturnomaclodio.it/news/">
+<style>
+@font-face{font-family:"Anton";src:url(../fonts/anton-latin.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo";src:url(../fonts/archivo-latin.woff) format("woff");font-weight:400 800;font-display:swap}
+:root{--ice:#eef3fb;--paper:#fff;--ink:#0f2350;--ink-2:#3b4b72;--line:#d3ddef;--night:#0b1a3e;--magenta:#d8106f;--r:12px;
+  --f-display:"Anton","Impact","Arial Narrow",sans-serif;--f-body:"Archivo","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--ice:#0d1733;--paper:#14214a;--ink:#eaf0fb;--ink-2:#a9b8d8;--line:#24356a;--magenta:#ff4fa0;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ice);color:var(--ink);font:17px/1.6 var(--f-body)}
+img{max-width:100%}
+header{background:linear-gradient(180deg,#081433,#0f2350);border-bottom:4px solid #d8106f}
+header .in{display:flex;align-items:center;gap:14px;padding:12px 16px;max-width:1100px;margin:0 auto}
+header img{width:64px;height:auto}
+header a{color:#fff;text-decoration:none;font-family:var(--f-display);font-size:clamp(18px,5vw,24px);line-height:1.1;text-transform:uppercase;letter-spacing:.01em}
+header nav{margin-left:auto;white-space:nowrap}header nav a{font-family:var(--f-body);font-size:15px;font-weight:700;text-transform:none;color:#c9d5ee}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 60px}
+h1{font-family:var(--f-display);font-weight:400;text-transform:uppercase;font-size:clamp(36px,6vw,60px);line-height:1.02;margin:6px 0 12px}
+.lead{color:var(--ink-2);margin:0 0 24px;max-width:62ch}
+.vuoto{color:var(--ink-2)}
+a{color:var(--magenta)}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:18px}
+.news-card{display:grid;grid-template-rows:auto 1fr;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;color:var(--ink);text-decoration:none;box-shadow:0 14px 30px -22px rgba(15,35,80,.7)}
+.news-card:hover{border-color:var(--magenta)}
+.news-card img,.news-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:linear-gradient(135deg,#0f2350,#3a1550 70%,#d8106f)}
+.news-txt{display:grid;gap:6px;padding:16px 18px 18px;align-content:start}
+.news-txt small{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--magenta)}
+.news-txt b{font-family:var(--f-display);font-weight:400;font-size:24px;line-height:1.1;text-transform:uppercase}
+.news-txt span{color:var(--ink-2);font-size:15px;line-height:1.45}
+.art{max-width:760px;margin:0 auto}
+.art .back{font-weight:700;text-decoration:none}
+.art .meta{display:block;margin-top:18px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--magenta)}
+.art .som{font-size:20px;color:var(--ink-2);margin:0 0 18px}
+.art .cover{display:block;width:100%;border-radius:var(--r);margin:6px 0 22px}
+.art .body p{margin:0 0 1em}
+.share{margin-top:28px}
+.btn{display:inline-block;background:#d8106f;color:#fff;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:10px}
+footer{text-align:center;color:var(--ink-2);font-size:14px;padding:24px 16px 40px}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="../logo.png" alt="Logo Gran Notturno Maclodio" width="64" height="48"><a href="../">Gran Notturno Maclodio</a><nav><a href="../">Torna al sito</a></nav></div></header>
+<main id="news-main"><p class="vuoto">Caricamento delle news…</p></main>
+<footer>© 1978–2026 Gran Notturno Maclodio · Oratorio di Maclodio (BS) · <a href="../#privacy">Privacy</a></footer>
+<script src="../news.js"></script>
+<script>GNMNews.pagina()</script>
+</body>
+</html>

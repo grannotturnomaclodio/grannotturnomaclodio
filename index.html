@@ -411,6 +411,18 @@ footer{background:var(--night);color:var(--on-night-2);padding-block:36px;border
 footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 footer b{color:var(--on-night)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ice);padding:10px 16px;border-radius:8px;font-weight:700;z-index:30;max-width:calc(100% - 32px)}
+
+/* ===== News ===== */
+#news .row-between{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 20px}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:18px}
+.news-card{display:grid;grid-template-rows:auto 1fr;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;color:var(--ink);text-decoration:none;box-shadow:0 14px 30px -22px rgba(15,35,80,.7);transition:transform .15s,box-shadow .15s}
+.news-card:hover{transform:translateY(-3px);box-shadow:0 20px 36px -22px rgba(216,16,111,.6)}
+.news-card:focus-visible{outline:3px solid var(--magenta);outline-offset:3px}
+.news-card img,.news-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:linear-gradient(135deg,#0f2350,#3a1550 70%,#d8106f)}
+.news-txt{display:grid;gap:6px;padding:16px 18px 18px;align-content:start}
+.news-txt small{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--magenta)}
+.news-txt b{font-family:var(--f-display);font-weight:400;font-size:24px;line-height:1.1;text-transform:uppercase}
+.news-txt span{color:var(--ink-2);font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -419,6 +431,7 @@ footer b{color:var(--on-night)}
   <a class="brand" href="#top">Gran Notturno Maclodio</a>
   <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="navlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="menu-ico" fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span id="menu-lbl">Menu</span></button>
   <ul id="navlist">
+    <li id="nav-news" hidden><a href="#news">News</a></li>
     <li><a href="#iscrizioni">Iscrizioni</a></li>
     <li><a href="#montepremi">Montepremi</a></li>
     <li><a href="#storia">Storia</a></li>
@@ -447,6 +460,11 @@ footer b{color:var(--on-night)}
   </div>
   <div class="crest"><img src="logo.png" alt="Stemma del Gran Notturno Maclodio: scudo a strisce blu e bianche con pallone alato e la data 1978" width="604" height="446"></div>
 </div></header>
+
+<section class="sec" id="news" hidden style="border-top:1px solid var(--line)"><div class="in">
+  <div class="row-between"><div><div class="eyebrow">News</div><h2>Le ultime dal torneo</h2></div><a class="btn pri" href="news/">Tutte le news</a></div>
+  <div class="news-grid" id="news-list"></div>
+</div></section>
 
 <section class="sec" id="iscrizioni" style="border-top:1px solid var(--line)"><div class="in">
   <div><div class="eyebrow">Iscrizioni</div><h2>Porta la tua squadra a Maclodio</h2></div>
@@ -613,6 +631,7 @@ footer b{color:var(--on-night)}
       <p>Questo sito non vende né cede a terzi dati personali, non usa cookie di profilazione e non usa strumenti di statistica sui visitatori.</p>
       <ul>
         <li><b>Richiesta di iscrizione.</b> Il modulo non invia nulla da solo: prepara un messaggio che tu decidi di spedire con WhatsApp o con la tua email. I dati che invii (nome della squadra, paese, referente, telefono, note) servono solo a gestire l'iscrizione al torneo e a ricontattarti.</li>
+        <li><b>News e foto del torneo.</b> Articoli e foto pubblicati sono conservati su Supabase (server nell'Unione Europea, Francoforte): quando apri le news il tuo browser li scarica da lì, che riceve l'indirizzo IP per motivi tecnici.</li>
         <li><b>Contatti per sponsor.</b> Se scrivi per sostenere il torneo, i tuoi dati servono solo a risponderti.</li>
         <li><b>Hosting.</b> Il sito è ospitato su GitHub Pages (GitHub Inc.), che per motivi tecnici e di sicurezza può registrare l'indirizzo IP di chi visita le pagine.</li>
         <li><b>Video YouTube.</b> Il video della finale è inserito in modalità a privacy avanzata (youtube-nocookie.com). Quando lo guardi, YouTube (Google) riceve alcuni dati tecnici della tua navigazione.</li>
@@ -762,5 +781,7 @@ window.addEventListener("appinstalled",()=>{$("app").hidden=true});
 })();
 </script>
 
+<script src="news.js" defer></script>
+<script>addEventListener("DOMContentLoaded",()=>window.GNMNews&&GNMNews.home())</script>
 </body>
 </html>

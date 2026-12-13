@@ -596,8 +596,8 @@ const TABS_EXTRA=[["foto","Foto"],["articoli","Articoli"],["utenti","Utenti"]];
 const TABS_RUOLO={
   admin:null,
   collaboratore:["rose","appello","tabellone","statistiche","giovanili"],
-  fotografo:["foto","panoramica","tabellone"],
-  giornalista:["articoli","panoramica","tabellone","statistiche"]
+  fotografo:["foto","articoli","panoramica","tabellone"],
+  giornalista:["articoli","foto","panoramica","tabellone","statistiche"]
 };
 let sb=null;
 const _once=new Set();
@@ -794,21 +794,21 @@ async function loadArt(){
 function vArticoli(){
   if(A.art===null){once("art",loadArt);return `<div class="empty">Caricamento degli articoli…</div>`}
   if(A.artDraft) return vArtEditor();
-  const r=A.me.ruolo,list=A.art,da=list.filter(a=>a.stato==="inviato").length;
-  return `<section class="section"><div class="row between"><div><h2>Articoli</h2><p class="sub">${r==="admin"?(da?`${da} da approvare`:"Nessun articolo in attesa"):"Scrivi e invia: l'organizzatore approva e pubblica sul sito."}</p></div>
-    <button class="btn primary" data-aa="art-new">Nuovo articolo</button></div>
+  const r=A.me.ruolo,list=A.art,da=list.filter(a=>a.stato==="inviato").length,canArt=r==="admin"||r==="giornalista";
+  return `<section class="section"><div class="row between"><div><h2>Articoli</h2><p class="sub">${r==="admin"?(da?`${da} da approvare`:"Nessun articolo in attesa"):canArt?"Scrivi e invia: l'organizzatore approva e pubblica sul sito.":"Gli articoli pubblicati sul sito. Le tue foto possono diventare la copertina."}</p></div>
+    ${canArt?`<button class="btn primary" data-aa="art-new">Nuovo articolo</button>`:""}</div>
     ${list.length?`<div class="art-list">${list.map(a=>{const [lab,cls]=STATI_ART[a.stato]||["",""];return `<button type="button" class="art-row" data-aa="art-open|${a.id}">
       <span class="chip ${cls}">${lab}</span><span class="art-t"><b>${esc(a.titolo||"Senza titolo")}</b><small>${esc([a.firma,new Date(a.aggiornato).toLocaleDateString("it-IT")].filter(Boolean).join(" · "))}</small></span></button>`}).join("")}</div>`
       :`<div class="empty">Nessun articolo.</div>`}</section>`;
 }
 function vArtEditor(){
-  const d=A.artDraft,r=A.me.ruolo,isAdmin=r==="admin",locked=!isAdmin&&d.stato==="pubblicato";
+  const d=A.artDraft,r=A.me.ruolo,isAdmin=r==="admin",reader=r!=="admin"&&r!=="giornalista",locked=reader||(!isAdmin&&d.stato==="pubblicato");
   const fotoSel=d.foto?`<img class="art-cover" src="${fotoUrl(thumbOf(d.foto))}" alt="">`:`<span class="sub small">Nessuna foto</span>`;
   const pick=A.fotoPick?(A.foto===null?(once("foto",loadFoto),`<div class="empty">Caricamento…</div>`):`<div class="ph-pick">${A.foto.filter(f=>f.visibile).slice(0,60).map(f=>`<button type="button" data-aa="art-foto|${esc(f.percorso)}"><img loading="lazy" src="${fotoUrl(thumbOf(f.percorso))}" alt="${esc(f.didascalia||"")}"></button>`).join("")||`<span class="sub">Nessuna foto nella galleria.</span>`}</div>`):"";
   const [lab,cls]=STATI_ART[d.stato]||["Nuovo",""];
   return `<section class="panel section"><div class="row between"><div><div class="eyebrow">Articolo</div><h2>${d.id?"Modifica":"Nuovo articolo"}</h2></div><span class="chip ${cls}">${lab}</span></div>
     ${d.nota_admin&&d.stato==="respinto"?`<div class="notice"><b>Nota dell'organizzatore:</b> ${esc(d.nota_admin)}</div>`:""}
-    ${locked?`<div class="notice">L'articolo è pubblicato: per modificarlo chiedi all'organizzatore.</div>`:""}
+    ${locked&&!reader?`<div class="notice">L'articolo è pubblicato: per modificarlo chiedi all'organizzatore.</div>`:""}
     <label class="f" for="ar-tit">Titolo<input id="ar-tit" type="text" maxlength="160" value="${esc(d.titolo)}" ${locked?"disabled":""}></label>
     <label class="f" for="ar-som">Sommario (2 righe che compaiono nell'elenco)<textarea id="ar-som" maxlength="400" style="min-height:64px" ${locked?"disabled":""}>${esc(d.sommario)}</textarea></label>
     <label class="f" for="ar-txt">Testo (lascia una riga vuota tra un paragrafo e l'altro)<textarea id="ar-txt" style="min-height:280px" ${locked?"disabled":""}>${esc(d.testo)}</textarea></label>
@@ -816,7 +816,7 @@ function vArtEditor(){
       <label class="f" for="ar-fir">Firma<input id="ar-fir" type="text" maxlength="80" value="${esc(d.firma||"")}" ${locked?"disabled":""}></label></div>
     <div class="section"><span class="f">Foto di copertina</span><div class="row">${fotoSel}${locked?"":`<button type="button" class="btn small" data-aa="art-pick">${A.fotoPick?"Chiudi galleria":"Scegli dalla galleria"}</button>${d.foto?`<button type="button" class="btn small ghost" data-aa="art-foto|">Togli</button>`:""}`}</div>${pick}</div>
     ${isAdmin&&d.id?`<label class="f" for="ar-nota">Nota per il giornalista (se lo rimandi indietro)<input id="ar-nota" type="text" maxlength="300" value="${esc(d.nota_admin||"")}"></label>`:""}
-    <div class="row between"><div class="row">${d.id&&(isAdmin||["bozza","respinto"].includes(d.stato))?(armedConfirm==="art-del"?`<button class="btn danger" data-aa="art-del-ok">Conferma: elimina</button>`:`<button class="btn ghost" data-aa="art-del">Elimina</button>`):""}</div>
+    <div class="row between"><div class="row">${d.id&&!reader&&(isAdmin||["bozza","respinto"].includes(d.stato))?(armedConfirm==="art-del"?`<button class="btn danger" data-aa="art-del-ok">Conferma: elimina</button>`:`<button class="btn ghost" data-aa="art-del">Elimina</button>`):""}</div>
       <div class="row"><button class="btn" data-aa="art-close">Chiudi</button>
       ${locked?"":isAdmin?`<button class="btn" data-aa="art-save|${d.stato==="pubblicato"?"pubblicato":"bozza"}">Salva</button>${d.id&&d.stato!=="pubblicato"&&d.stato!=="bozza"?`<button class="btn" data-aa="art-save|respinto">Rimanda al giornalista</button>`:""}${d.stato==="pubblicato"?`<button class="btn" data-aa="art-save|bozza">Ritira dal sito</button>`:`<button class="btn primary" data-aa="art-save|pubblicato">Pubblica sul sito</button>`}`
         :`<button class="btn" data-aa="art-save|bozza">Salva bozza</button><button class="btn primary" data-aa="art-save|inviato">Invia all'organizzatore</button>`}</div></div></section>`;
@@ -849,7 +849,7 @@ function vUtenti(){
       <td><select data-uruolo="${u.id}" ${me?"disabled":""} aria-label="Ruolo"><option value="">In attesa</option>${Object.entries(RUOLI_AREA).map(([k,l])=>`<option value="${k}" ${u.ruolo===k?"selected":""}>${l}</option>`).join("")}</select></td>
       <td><input type="checkbox" data-uattivo="${u.id}" ${u.attivo?"checked":""} ${me?"disabled":""} aria-label="Attivo"></td></tr>`}).join("")}
     </tbody></table></div>
-    <div class="notice small"><b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto · Giornalista = scrive articoli che tu approvi · Amministratore = tutto. Togli "Attivo" per sospendere qualcuno senza cancellarlo.</div></section>`;
+    <div class="notice small"><b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto e legge gli articoli · Giornalista = scrive articoli che tu approvi e usa le foto della galleria · Amministratore = tutto. Togli "Attivo" per sospendere qualcuno senza cancellarlo.</div></section>`;
 }
 async function saveUtente(id,patch){
   const {error}=await sb.from("profili").update(patch).eq("id",id);

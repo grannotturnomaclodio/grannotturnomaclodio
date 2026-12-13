@@ -577,6 +577,7 @@ function write(path,data,isDelete){
   const [col,id]=path.split("/");
   if(col==="torneo") S.settings=data;
   else { const t=col==="squadre"?S.teams:col==="partite"?S.matches:col==="giovanili"?S.giov:S.ris; if(isDelete) delete t[id]; else t[id]=data; }
+  if(S.mode==="sb"){ render(); queues[path]=(queues[path]||Promise.resolve()).then(()=>sbWrite(col,id,data,isDelete)); return queues[path]; }
   if(S.mode!=="db"){ persistLocal(); render(); return Promise.resolve(); }
   const ref=db.doc(path);
   queues[path]=(queues[path]||Promise.resolve()).then(()=>isDelete?ref.delete():ref.set(data)).catch(e=>{
@@ -917,6 +918,37 @@ async function creaUtente(f){
   if(r.error){A.uErr=r.error;toast(r.error);render();return}
   A.uErr="";A.uNew=x;A.uPw=genPw();toast("Accesso creato");await loadUtenti();window.scrollTo({top:0});
 }
+
+/* ---------- Recupero: dati salvati solo in questo browser (versione con il difetto di salvataggio) ---------- */
+function localiDaRecuperare(){
+  if(!A.me||A.me.ruolo!=="admin")return [];
+  let o=null;try{const raw=localStorage.getItem(LS_KEY);if(raw)o=JSON.parse(raw)}catch(_){}
+  if(!o)return [];
+  const out=[],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(o.settings&&!same(o.settings,S.settings))out.push(["torneo","impostazioni",o.settings,"impostazioni e sorteggio"]);
+  [["squadre",o.teams,S.teams,"squadra"],["partite",o.matches,S.matches,"partita"],["giovanili",o.giov,S.giov,"categoria giovanile"],["riservato",o.ris,S.ris,"dati riservati"]].forEach(([c,loc,db,l])=>{
+    Object.entries(loc||{}).forEach(([id,v])=>{if(v&&!same(v,db[id]))out.push([c,id,v,l])})});
+  return out;
+}
+function bannerRecupero(){
+  const L=localiDaRecuperare();if(!L.length)return "";
+  const sq=L.filter(x=>x[0]==="squadre").length;
+  return `<div class="tb-issues" role="status"><h3>Ci sono dati salvati solo su questo computer</h3>
+    <p style="margin:0">Trovati <b>${L.length}</b> elementi${sq?` (tra cui <b>${sq} squadre</b>)`:""} inseriti qui ma non ancora arrivati nel database: per questo gli altri non li vedono. Caricali adesso per renderli visibili a tutti.</p>
+    <div class="row"><button class="btn primary" data-aa="recupera">Carica nel database</button></div></div>`;
+}
+async function recupera(){
+  const L=localiDaRecuperare();if(!L.length)return;
+  A.busy=true;toast("Caricamento in corso…");let ko=0;
+  for(const [c,id,v] of L){
+    const q=c==="riservato"?sb.from("riservato").upsert({id,dati:v}):sb.from("documenti").upsert({collezione:c,id,dati:v});
+    const {error}=await q;if(error){ko++;console.warn(error)}
+  }
+  A.busy=false;
+  if(ko){toast(`${L.length-ko} caricati, ${ko} non riusciti: riprova`)}
+  else{try{localStorage.setItem(LS_KEY+"-copia",localStorage.getItem(LS_KEY));localStorage.removeItem(LS_KEY)}catch(_){}toast("Fatto: ora tutti vedono questi dati")}
+  await sbLoadAll();
+}
 /* ---------- Eventi dell'area ---------- */
 document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest("[data-aform]");if(!f||S.mode!=="sb")return;e.preventDefault();
   if(f.dataset.aform==="foto-up"){if(!A.busy)uploadFoto(f);return}
@@ -936,6 +968,7 @@ document.addEventListener("click",async e=>{
     case "auth-signup":A.authView="signup";A.authMsg="";render();break;
     case "logout":await sb.auth.signOut();A.foto=A.art=A.utenti=null;A.uNew=null;A.pwView=false;A.artDraft=null;A.authView="login";A.authMsg="Sei uscito.";break;
     case "reload":location.reload();break;
+    case "recupera":if(!A.busy)recupera();break;
     case "pw":A.pwView=true;A.authMsg="";render();window.scrollTo({top:0});break;
     case "pw-close":A.pwView=false;A.authMsg="";render();break;
     case "u-gen":{A.uPw=genPw();const el=document.getElementById("un-pw");if(el)el.value=A.uPw;break}
@@ -1185,6 +1218,7 @@ function render(){
   if(S.mode==="db") banner=`<div class="notice"><b>L'app si è spostata</b> sul sito: <a href="https://grannotturnomaclodio.it/area/" target="_blank" rel="noopener">grannotturnomaclodio.it/area</a>. Tutti i dati sono stati trasferiti il 13 dicembre 2026: da adesso usa solo la nuova area riservata, le modifiche fatte qui non arrivano sul sito.</div>`;
   else if(!S.canWrite&&S.mode!=="sb") banner=`<div class="notice">Stai consultando il torneo in sola lettura. Risultati e calendario si aggiornano in tempo reale.</div>`;
   const fa=document.activeElement,fid=fa&&main.contains(fa)&&fa.id?fa.id:null,fs=fa&&fa.selectionStart!=null&&fa.type==="text"?[fa.selectionStart,fa.selectionEnd]:null;
+  if(S.mode==="sb")banner=bannerRecupero()+banner;
   main.innerHTML=banner+({rose:vRose,panoramica:vPanoramica,sorteggio:vSorteggio,tabellone:vTabellone,calendario:vCalendario,appello:vAppello,giovanili:vGiovanili,squadre:vSquadre,statistiche:vStatistiche,impostazioni:vImpostazioni,foto:vFoto,articoli:vArticoli,utenti:vUtenti}[S.tab])();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(fs)try{el.setSelectionRange(fs[0],fs[1])}catch(_){}}}
 }

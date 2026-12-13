@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /area/
 
 Sitemap: https://grannotturnomaclodio.it/sitemap.xml

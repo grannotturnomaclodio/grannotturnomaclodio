@@ -555,7 +555,7 @@ const MESI=["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","d
 const RUOLI={P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante","":"—"};
 
 /* ================= Stato ================= */
-const S={settings:null,teams:{},matches:{},ris:{},giov:{},giovSel:null,prev:null,appSel:null,dl:null,mode:"loading",canWrite:false,canAdmin:false,tab:"panoramica"};
+const S={settings:null,teams:{},matches:{},ris:{},giov:{},giovSel:null,prev:null,appSel:null,dl:null,mode:"loading",canWrite:false,canAdmin:false,canStaff:false,tab:"panoramica"};
 let db=null, armedConfirm=null;
 const LS_KEY="gnm-local-v2";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -595,7 +595,7 @@ const RUOLI_AREA={admin:"Amministratore",collaboratore:"Collaboratore",fotografo
 const TABS_EXTRA=[["foto","Foto"],["articoli","Articoli"],["utenti","Utenti"]];
 const TABS_RUOLO={
   admin:null,
-  collaboratore:["panoramica","calendario","tabellone","appello","statistiche","giovanili"],
+  collaboratore:["panoramica","calendario","rose","appello","tabellone","statistiche","giovanili"],
   fotografo:["foto","panoramica","tabellone"],
   giornalista:["articoli","panoramica","tabellone","statistiche"]
 };
@@ -641,12 +641,12 @@ function sbListen(){
     .subscribe();
 }
 async function sbSession(session){
-  if(!session){A.me=null;S.mode="sb";S.canWrite=false;S.canAdmin=false;if(sbChan){sb.removeChannel(sbChan);sbChan=null}render();return}
+  if(!session){A.me=null;S.mode="sb";S.canWrite=false;S.canAdmin=false;S.canStaff=false;if(sbChan){sb.removeChannel(sbChan);sbChan=null}render();return}
   const {data,error}=await sb.from("profili").select("id,email,nome,ruolo,attivo").eq("id",session.user.id).maybeSingle();
   A.me=data||{id:session.user.id,email:session.user.email,nome:"",ruolo:null,attivo:true};
   if(error)console.warn(error);
   const r=A.me.attivo?A.me.ruolo:null;
-  S.mode="sb";S.canAdmin=r==="admin";S.canWrite=r==="admin"||r==="collaboratore";
+  S.mode="sb";S.canAdmin=r==="admin";S.canStaff=r==="admin"||r==="collaboratore";S.canWrite=S.canStaff;
   if(r){
     const tabs=areaTabs();
     if(!tabs.some(t=>t[0]===S.tab))S.tab=tabs[0][0];
@@ -899,7 +899,7 @@ async function boot(){
     let user=null; try{user=await window.claude.use("user")}catch(e){}
     let cw=null; try{cw=user?await user.can("data.write"):null}catch(e){}
     let ce=false; try{ce=user?await user.canEdit():false}catch(e){}
-    S.canWrite=cw===null?true:!!cw; S.canAdmin=!!ce;
+    S.canWrite=cw===null?true:!!cw; S.canAdmin=!!ce; S.canStaff=!!ce;
     try{S.dl=await window.claude.use("downloads")}catch(e){S.dl=null}
     const fail=e=>{if(e&&e.code==="revoked"){S.canWrite=false;render()}};
     db.doc("torneo/impostazioni").onSnapshot(s=>{S.settings=s.exists?s.data():null;render()},fail);
@@ -909,7 +909,7 @@ async function boot(){
     db.collection("giovanili").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.giov=o;render()},fail);
     if(S.canAdmin) db.collection("riservato").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.ris=o;render()},fail);
   } else {
-    S.mode="local"; S.canWrite=true; S.canAdmin=true;
+    S.mode="local"; S.canWrite=true; S.canAdmin=true; S.canStaff=true;
     try{const raw=localStorage.getItem(LS_KEY);if(raw){const o=JSON.parse(raw);S.settings=o.settings||null;S.teams=o.teams||{};S.matches=o.matches||{};S.ris=o.ris||{};S.giov=o.giov||{};if(o.prev)S.prev=o.prev}}catch(e){}
   }
   try{const t=localStorage.getItem("gnm-tab");if(t)S.tab=t}catch(e){}
@@ -1255,7 +1255,7 @@ function vSquadre(){
     ${arr.length?`<div class="teams">${arr.map(([id,t])=>{const [s,c]=status(id,rec),r=rec[id]||{};
       return `<div class="team"><button type="button" class="team-open" data-team="${id}">
         <div class="row between"><span class="nm">${esc(t.nome||"Senza nome")}</span>${swatches(t.colori)}</div>
-        ${(()=>{const rr=S.ris[id]||{},L=[["",1],["2",2]].filter(([k])=>t["referente"+k]||(S.canAdmin&&rr["telefono"+k])).map(([k,n])=>`${esc(t["referente"+k]||"Referente "+n)}${S.canAdmin&&rr["telefono"+k]?` · <b>${esc(rr["telefono"+k])}</b>`:""}`);return L.length?`<div class="small muted">${L.length>1?"Referenti":"Referente"}:<br>${L.join("<br>")}</div>`:""})()}
+        ${(()=>{const rr=S.ris[id]||{},L=[["",1],["2",2]].filter(([k])=>t["referente"+k]||(S.canStaff&&rr["telefono"+k])).map(([k,n])=>`${esc(t["referente"+k]||"Referente "+n)}${S.canAdmin&&rr["telefono"+k]?` · <b>${esc(rr["telefono"+k])}</b>`:""}`);return L.length?`<div class="small muted">${L.length>1?"Referenti":"Referente"}:<br>${L.join("<br>")}</div>`:""})()}
         ${t.colori?`<div class="small muted">Colori: ${esc(t.colori)}</div>`:""}
         <div class="row small"><span class="chip ${c}">${s}</span><span class="muted">${(t.giocatori||[]).length} tesserati</span>${r.g?`<span class="muted">${r.v}V ${r.n?r.n+"N ":""}${r.p}P</span>`:""}</div>
       </button>${S.canWrite?`<div class="team-acts"><button class="btn small" data-team="${id}">Apri scheda</button>${armedConfirm==="un-"+id?`<button class="btn small danger" data-unenroll-ok="${id}">Conferma: disiscrivi</button><button class="btn small ghost" data-act="un-cancel">Annulla</button>`:`<button class="btn small ghost" data-unenroll="${id}">Disiscrivi</button>`}</div>`:""}</div>`}).join("")}</div>`:`<div class="empty">Nessuna squadra iscritta. ${S.canWrite?"Premi Aggiungi squadra per inserire nome, colori sociali e tesserati.":""}</div>`}
@@ -1726,7 +1726,7 @@ function effDist(id,T){
 async function saveDist(id,T,d){const doc=clone(S.ris["d-"+id]||{});const x=clone(d);delete x._from;x.aggiornato=new Date().toISOString();doc[T]=x;await saveRis("d-"+id,doc)}
 function nextTessera(){let mx=100;Object.entries(S.teams).forEach(([T,t])=>(t.giocatori||[]).forEach(p=>{const n=parseInt(anag(T,p.id).tessera,10);if(n>mx)mx=n}));return String(mx+1)}
 function vAppello(){
-  if(!S.canAdmin) return `<div class="empty">Questa sezione è riservata agli organizzatori.</div>`;
+  if(!S.canStaff) return `<div class="empty">Questa sezione è riservata agli organizzatori.</div>`;
   const list=appList();
   const head=`<div><h2>Appello e distinte</h2><p class="sub small">Solo per gli organizzatori. I dati dei tesserati (nascita, documento, cartellino) restano validi per tutto il torneo. Numero di maglia, capitano, vicecapitano, dirigenti e arbitro si possono cambiare partita per partita.</p></div>`;
   if(!list.length) return head+`<div class="empty">Le distinte si preparano quando si conoscono le due squadre della partita. Completa prima il sorteggio dalla scheda Sorteggio.</div>`;
@@ -2115,7 +2115,7 @@ function under16(T,pid){const a=ageAt(anag(T,pid).nascita,refDate());return a!==
 function roseDraft(T){S.roseDrafts=S.roseDrafts||{};return S.roseDrafts[T]=S.roseDrafts[T]||[]}
 function rosaMiss(T){return ((S.teams[T]||{}).giocatori||[]).filter(p=>{const a=anag(T,p.id);return !a.nascita||!a.doc}).length}
 function vRose(){
-  if(!S.canAdmin) return `<div class="empty">Questa sezione è riservata agli organizzatori.</div>`;
+  if(!S.canStaff) return `<div class="empty">Questa sezione è riservata agli organizzatori.</div>`;
   const ids=roseTeams();
   const head=`<div><h2>Rose delle squadre</h2><p class="sub small">Qui inserisci i tesserati di ogni squadra con tutti i dati della distinta. Le rose servono per stampare le distinte e fare l'appello prima di ogni partita. Data di nascita, documento e cartellino li vedono solo gli organizzatori.</p></div>`;
   if(!ids.length) return head+`<div class="empty">Nessuna squadra iscritta. Iscrivi prima le squadre dalla scheda Squadre.</div>`;
@@ -2337,8 +2337,8 @@ function modalTeam(){
   </div>
   <div class="section" style="gap:8px"><h3 style="font-size:17px">Referenti</h3>
     ${[["",1],["2",2]].map(([k,n])=>`<div class="ref-row"><label class="f" for="t-ref${k}">Referente ${n}<input id="t-ref${k}" data-t="referente${k}" value="${esc(d["referente"+k]||"")}" placeholder="Nome e cognome" ${dis}></label>
-      ${S.canAdmin?`<label class="f" for="r-tel${k}">Telefono di ${esc(d["referente"+k]||"referente "+n)}<input id="r-tel${k}" type="tel" inputmode="tel" data-r="telefono${k}" value="${esc(r["telefono"+k]||"")}" placeholder="es. 333 1234567"></label>`:""}</div>`).join("")}
-    ${S.canAdmin?`<p class="sub small" style="margin:0">I numeri di telefono li vedono solo gli organizzatori.</p>`:""}
+      ${S.canStaff?`<label class="f" for="r-tel${k}">Telefono di ${esc(d["referente"+k]||"referente "+n)}<input id="r-tel${k}" type="tel" inputmode="tel" data-r="telefono${k}" value="${esc(r["telefono"+k]||"")}" placeholder="es. 333 1234567"></label>`:""}</div>`).join("")}
+    ${S.canStaff?`<p class="sub small" style="margin:0">I numeri di telefono li vedono solo organizzatori e collaboratori.</p>`:""}
   </div>
   <p class="sub small">Il nome può contenere al massimo 4 sponsor (salvo accordi con la Direzione) seguiti da un unico paese o città.</p>
   <div class="section"><div class="row between"><h3>Tesserati · ${d.giocatori.length}</h3>${ro?"":`<button class="btn small" data-act="add-player">Aggiungi giocatore</button>`}</div>

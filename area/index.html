@@ -601,8 +601,8 @@ const TABS_EXTRA=[["foto","Foto"],["articoli","Articoli"],["utenti","Utenti"]];
 const TABS_RUOLO={
   admin:null,
   collaboratore:["rose","appello","tabellone","statistiche","giovanili"],
-  fotografo:["foto","articoli","panoramica","tabellone"],
-  giornalista:["articoli","foto","panoramica","tabellone","statistiche"]
+  fotografo:["foto","articoli","panoramica","tabellone","giovanili"],
+  giornalista:["articoli","foto","panoramica","tabellone","statistiche","giovanili"]
 };
 let sb=null;
 const _once=new Set();
@@ -901,7 +901,7 @@ function vUtenti(){
       <td><input type="checkbox" data-uattivo="${u.id}" ${u.attivo?"checked":""} ${me?"disabled":""} aria-label="Attivo"></td>
       <td>${me?"":`<span class="row" style="gap:6px"><button class="btn small" data-aa="u-mail|${u.id}">Rimanda email</button>${armedConfirm==="ud-"+u.id?`<button class="btn small danger" data-aa="u-del-ok|${u.id}">Conferma: elimina</button><button class="btn small ghost" data-aa="u-del-no">No</button>`:`<button class="btn small ghost" data-aa="u-del|${u.id}">Elimina</button>`}</span>`}${u.cambia_password?`<div class="sub small">Non ha ancora scelto la sua password</div>`:""}</td></tr>`}).join("")}
     </tbody></table></div>
-    <div class="notice small">Togli "Attivo" per sospendere qualcuno solo per un periodo; "Elimina" cancella il suo accesso (articoli e foto restano). <b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto e legge gli articoli · Giornalista = scrive articoli che tu approvi e usa le foto della galleria · Amministratore = tutto.</div></section>`;
+    <div class="notice small">Togli "Attivo" per sospendere qualcuno solo per un periodo; "Elimina" cancella il suo accesso (articoli e foto restano). <b>Ruoli:</b> Collaboratore = rose con tutti i dati, appello, tabellone, statistiche e giovanili · Fotografo = carica foto, legge articoli, tabellone e giovanili · Giornalista = scrive articoli che tu approvi, usa le foto, vede tabellone, statistiche e giovanili · Amministratore = tutto.</div></section>`;
 }
 async function saveUtente(id,patch){
   const {error}=await sb.from("profili").update(patch).eq("id",id);
